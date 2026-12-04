@@ -131,7 +131,12 @@ GRAPH_NAME="${GRAPH_NAME:-PRG_MHC_GRCh38_withIMGT}"
 # http://www.well.ox.ac.uk/downloads/PRG_MHC_GRCh38_withIMGT.tar.gz, which
 # 302-redirects here (verified 2026-08-26); `curl -L` below follows either, so
 # both spellings work and neither needs to be special-cased.
-GRAPH_URL="${GRAPH_URL:-https://www.chg.ox.ac.uk/downloads/PRG_MHC_GRCh38_withIMGT.tar.gz}"
+
+# UPD: On 04-Dec-2026 the ox.ac.uk returns the HTTP 403 error
+# We swithced to use alternative location
+#GRAPH_URL="${GRAPH_URL:-https://www.chg.ox.ac.uk/downloads/PRG_MHC_GRCh38_withIMGT.tar.gz}"
+GRAPH_URL="${GRAPH_URL:-https://zenodo.org/records/19336310/files/PRG_MHC_GRCh38_withIMGT.tar.gz}"
+
 # Documented in HLA-LA's README, and confirmed against an independently
 # downloaded copy of the tarball.
 GRAPH_MD5="${GRAPH_MD5:-525a8aa0c7f357bf29fe2c75ef1d477d}"
