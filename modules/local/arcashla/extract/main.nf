@@ -115,16 +115,73 @@ process ARCASHLA_EXTRACT {
         exit 4
     fi
 
+    samtools view \
+        --uncompressed \
+        --fetch-pairs \
+        -@ ${task.cpus} \
+        -F 2312 \
+        "${bam}" \
+        "${params.hla_region}" \
+        | samtools sort \
+            -n \
+            -@ ${task.cpus} \
+            -T "${meta.id}.sort" \
+            -o "${meta.id}.mhc.mate.mapped.namesort.bam" \
+            -
+
     samtools fastq \
         -@ ${task.cpus} \
         -0 /dev/null \
         -1 "${meta.id}.bam_1.fq.gz" \
         -2 "${meta.id}.bam_2.fq.gz" \
         -s "${meta.id}.singleton.fq.gz" \
-        "${meta.id}.mhc.namesort.bam"
+        "${meta.id}.mhc.mate.mapped.namesort.bam"
+    
+    samtools view \
+        --fetch-pairs \
+        -@ ${task.cpus} \
+        -F 2304 \
+        -f 8 \
+        "${bam}" \
+        "${params.hla_region}" \
+        -o "${meta.id}.mhc.mate.unmapped.bam"
 
-    cat "${unpaired_r1}" "${meta.id}.bam_1.fq.gz" > "${meta.id}.mhc_1.fq.gz"
-    cat "${unpaired_r2}" "${meta.id}.bam_2.fq.gz" > "${meta.id}.mhc_2.fq.gz"
+    if [[ "\$(samtools view -c ${meta.id}.mhc.mate.unmapped.bam)" -gt 0 ]]; then
+        readname="\$(samtools view ${meta.id}.mhc.mate.unmapped.bam | head -n1 | cut -f1)"
+        echo "INFO: read(s) with unmapped mate(s) found in --hla_region ${params.hla_region} of ${bam}." >&2
+        if  ! (zgrep -q "^@\${readname}[[:space:]]" "${unpaired_r1}" &&
+             zgrep -q "^@\${readname}[[:space:]]" "${unpaired_r2}") ; then
+             echo "INFO: read with unmapped mate found in ${unpaired_r1} and ${unpaired_r2}." >&2
+             samtools view \
+                --uncompressed \
+                --fetch-pairs \
+                -@ ${task.cpus} \
+                -F 2304 \
+                -f 8 \
+                "${bam}" \
+                "${params.hla_region}" \
+                | samtools sort \
+                    -n \
+                    -@ ${task.cpus} \
+                    -T "${meta.id}.sort" \
+                    | samtools fastq \
+                        -@ ${task.cpus} \
+                        -0 /dev/null \
+                        -1 "${meta.id}.mate.unmapped.bam_1.fq.gz" \
+                        -2 "${meta.id}.mate.unmapped.bam_2.fq.gz" \
+                        -s "${meta.id}.mate.unmapped.singleton.fq.gz" \
+                        -
+        
+          cat "${unpaired_r1}" "${meta.id}.mate.unmapped.bam_1.fq.gz" "${meta.id}.bam_1.fq.gz" > "${meta.id}.mhc_1.fq.gz"
+          cat "${unpaired_r2}" "${meta.id}.mate.unmapped.bam_2.fq.gz" "${meta.id}.bam_2.fq.gz" > "${meta.id}.mhc_2.fq.gz"
+        else
+          cat "${unpaired_r1}" "${meta.id}.bam_1.fq.gz" > "${meta.id}.mhc_1.fq.gz"
+          cat "${unpaired_r2}" "${meta.id}.bam_2.fq.gz" > "${meta.id}.mhc_2.fq.gz"
+        fi
+    else
+        cat "${unpaired_r1}" "${meta.id}.bam_1.fq.gz" > "${meta.id}.mhc_1.fq.gz"
+        cat "${unpaired_r2}" "${meta.id}.bam_2.fq.gz" > "${meta.id}.mhc_2.fq.gz"
+    fi
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -161,7 +218,7 @@ process ARCASHLA_EXTRACT {
     # produces (a bare 1.24, which YAML loads as a number) - quoting it would
     # turn the collected version into the string "1.24" and churn
     # tests/default.nf.test.snap for no reason.
-    cat <<-END_VERSIONS > versions.yml
+    cat <<END_VERSIONS > versions.yml
     "${task.process}":
         samtools: 1.24
     END_VERSIONS
